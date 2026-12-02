@@ -11,6 +11,7 @@ package ff
 import (
 	"context"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -150,9 +151,7 @@ func vimParams(p Params, extra map[string]any) map[string]any {
 		// Not null: Vim looks into it (get()).
 		m["highlights"] = map[string]any{}
 	}
-	for k, v := range extra {
-		m[k] = v
-	}
+	maps.Copy(m, extra)
 	return m
 }
 
@@ -536,9 +535,7 @@ func imagePath(item fi.Item, exts []string) string {
 // togglePreview is preview with params.toggle.
 func (u *UI) togglePreview(ctx context.Context, h sdk.Host, a fi.UIActionArgs) (fi.ActionFlags, error) {
 	p := fi.Params{}
-	for k, v := range a.ActionParams {
-		p[k] = v
-	}
+	maps.Copy(p, a.ActionParams)
 	p["toggle"] = true
 	a.ActionParams = p
 	return u.preview(ctx, h, a)
