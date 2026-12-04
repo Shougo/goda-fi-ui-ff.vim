@@ -55,7 +55,7 @@ func TestRender(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := h.r
-	if !reflect.DeepEqual(r.Lines, []string{"b c", "a"}) || !r.Open || r.Cursor != 2 {
+	if !reflect.DeepEqual(r.Lines, []string{"b c", "a"}) || !r.Open || r.Cursor != 2 || !r.Initial {
 		t.Errorf("render %+v", r)
 	}
 	if len(r.Highlights) != 1 || r.Highlights[0] != (hl{2, 1, 1, "Search", itemPriority}) {
@@ -76,7 +76,7 @@ func TestRender(t *testing.T) {
 		t.Fatal(err)
 	}
 	r = h.r
-	if r.Open || !r.Reset || len(r.Lines) != 1 {
+	if r.Open || !r.Reset || len(r.Lines) != 1 || r.Initial {
 		t.Errorf("second render %+v", r)
 	}
 	if r.Status != [2]string{"[goda-fi-t] 1/2", " x [async]"} {

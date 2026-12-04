@@ -249,12 +249,15 @@ type render struct {
 	Highlights []hl           `json:"highlights"`
 	Info       []info         `json:"info"`
 	Cursor     int            `json:"cursor"`
-	Reset      bool           `json:"reset"`
-	Input      string         `json:"input"`
-	Status     [2]string      `json:"status"`
-	PrevWinID  int            `json:"prevWinid"`
-	Params     map[string]any `json:"params"`
-	Done       bool           `json:"done"`
+	// Initial: Cursor is where a new session puts it first (the first
+	// item, or cursorPos), where it stays while the items come.
+	Initial   bool           `json:"initial"`
+	Reset     bool           `json:"reset"`
+	Input     string         `json:"input"`
+	Status    [2]string      `json:"status"`
+	PrevWinID int            `json:"prevWinid"`
+	Params    map[string]any `json:"params"`
+	Done      bool           `json:"done"`
 }
 
 type info struct {
@@ -431,6 +434,7 @@ func (u *UI) Redraw(ctx context.Context, h sdk.Host, v *fi.View) error {
 		if p.CursorPos > 0 {
 			r.Cursor = min(p.CursorPos, n)
 		}
+		r.Initial = true
 	}
 	if v.Input != s.input {
 		r.Reset = true

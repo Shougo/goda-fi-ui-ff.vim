@@ -37,6 +37,7 @@ function! s:st(name) abort
           \ 'image_fit': v:null,
           \ 'sent': v:null,
           \ 'keep_row': 0,
+          \ 'init_index': -1,
           \ 'auto_enabled': v:false,
           \ 'auto_id': 0,
           \ 'auto_timer': -1,
@@ -105,6 +106,7 @@ function! s:redraw(name, r) abort
 
   let old_row = winid > 0 ? line('.', winid) : 0
   let old_id = get(st.ids, old_row - 1, 0)
+  let old_n = len(st.ids)
   call s:set_lines(bufnr, a:r.lines)
   let st.ids = a:r.ids
   let st.levels = get(a:r, 'levels', [])
@@ -127,6 +129,7 @@ function! s:redraw(name, r) abort
     if a:r.params.autoResize
       call s:auto_resize(winid, a:r.lines, a:r.params)
     endif
+    let kept = 0
     if a:r.cursor > 0
       let row = a:r.cursor
     elseif a:r.reset && st.keep_row > 0
@@ -135,11 +138,23 @@ function! s:redraw(name, r) abort
       let row = st.keep_row
     elseif a:r.reset
       let row = a:r.params.reversed ? n : 1
+    elseif st.init_index >= 0 && old_row ==
+          \ s:index_row(st.init_index, old_n, a:r.params.reversed)
+      " Where a new session put it, while the items come: there still (not
+      " on its item, which items sorted before it push down).
+      let row = s:index_row(st.init_index, n, a:r.params.reversed)
+      let kept = 1
     else
       let i = old_id == 0 ? -1 : index(a:r.ids, old_id)
       let row = i >= 0 ? i + 1 : old_row
     endif
     let row = max([1, min([row, n])])
+    if get(a:r, 'initial', v:false) && !a:r.done
+      let st.init_index = a:r.params.reversed ? n - row : row - 1
+    elseif !kept || a:r.done
+      " Put elsewhere, moved, or all the items came.
+      let st.init_index = -1
+    endif
     call win_execute(winid, 'call cursor(' . row . ', 1)')
     if type(st.sent) == v:t_string && a:r.input ==# st.sent
       " What was typed is shown.
@@ -175,6 +190,11 @@ function! s:redraw(name, r) abort
   redraw
   " The item under the cursor may be another one.
   call s:auto_action(a:name, 0)
+endfunction
+
+" The row of the item {index} (from the first item) of {n} lines.
+function! s:index_row(index, n, reversed) abort
+  return a:reversed ? a:n - a:index : a:index + 1
 endfunction
 
 " The window the actions of the session name go to, for a start from winid.

@@ -77,7 +77,10 @@ reversed		The first item at the bottom.
 
 ignoreEmpty		No window without items.
 
-cursorPos		The line of the cursor when it opens.
+cursorPos		The line of the cursor when it opens.  The cursor
+			stays there while the items come (not on the item
+			that was there, which items sorted before it push
+			down), until it is moved or all of them came.
 
 highlights		Groups: "selected" (Statement), "floating"
 			(NormalFloat), "floatingBorder" (FloatBorder),
