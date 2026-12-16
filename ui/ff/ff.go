@@ -10,9 +10,11 @@ package ff
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"maps"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 
@@ -51,7 +53,7 @@ type Params struct {
 	Highlights map[string]string `json:"highlights"`
 	// OverwriteStatusline: the window shows the name, the counts and the
 	// input in its status line.
-	OverwriteStatusline bool `json:"overwriteStatusline"`
+	OverwriteStatusline *bool `json:"overwriteStatusline"`
 	// Preview window: "horizontal", "vertical" or "no" (none).
 	PreviewSplit  string `json:"previewSplit"`
 	PreviewHeight any    `json:"previewHeight"`
@@ -110,7 +112,7 @@ func DefaultParams() Params {
 		MaxDisplayItems:         1000,
 		MaxHighlightItems:       100,
 		DisplaySourceName:       "no",
-		OverwriteStatusline:     true,
+		OverwriteStatusline:     new(true),
 		PreviewSplit:            "horizontal",
 		PreviewHeight:           10,
 		PreviewWidth:            80,
@@ -186,8 +188,37 @@ type session struct {
 	shown bool
 }
 
-// New returns the UI, to add to the builder.
-func New() *UI { return NewUI(Options{Name: "ff"}) }
+// New returns the UI with p, to add to the builder: p are its params in
+// the binary, over DefaultParams (the zero fields of p are the defaults),
+// and the uiParams of the options go over them.
+func New(p Params) *UI {
+	p = Fill(p, DefaultParams())
+	return NewUI(Options{Name: "ff", Params: func(uiParams any) (Params, error) {
+		return DecodeOver(p, uiParams)
+	}})
+}
+
+// Fill gives p with its zero fields (nil for a pointer, a map or any) those
+// of def, the fields of an embedded struct one by one: the params of New
+// over the defaults, for New and the UIs made of ff.
+func Fill[T any](p, def T) T {
+	fill(reflect.ValueOf(&p).Elem(), reflect.ValueOf(def))
+	return p
+}
+
+func fill(p, def reflect.Value) {
+	for i := range p.NumField() {
+		f := p.Field(i)
+		if !f.CanSet() {
+			continue
+		}
+		if p.Type().Field(i).Anonymous && f.Kind() == reflect.Struct {
+			fill(f, def.Field(i))
+		} else if f.IsZero() {
+			f.Set(def.Field(i))
+		}
+	}
+}
 
 // NewUI returns the UI of ff made with o.
 func NewUI(o Options) *UI {
@@ -216,8 +247,20 @@ func (u *UI) session(name string) *session {
 func (u *UI) params(v *fi.View) (Params, error) { return u.o.Params(v.UIParams) }
 
 // Decode gives the params of ff: DefaultParams() and uiParams.
-func Decode(uiParams any) (Params, error) {
-	p := DefaultParams()
+func Decode(uiParams any) (Params, error) { return DecodeOver(DefaultParams(), uiParams) }
+
+// DecodeOver gives the params base with uiParams over them, base left as it
+// is (its maps are not shared): the params of New, or those of a UI made of
+// ff (NewUI).
+func DecodeOver[T any](base T, uiParams any) (T, error) {
+	b, err := json.Marshal(base)
+	if err != nil {
+		return base, err
+	}
+	var p T
+	if err := json.Unmarshal(b, &p); err != nil {
+		return base, err
+	}
 	if err := fi.Decode(uiParams, &p); err != nil {
 		return p, err
 	}

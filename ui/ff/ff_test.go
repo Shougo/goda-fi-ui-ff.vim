@@ -43,7 +43,7 @@ func view(params fi.Params, items ...fi.Item) *fi.View {
 }
 
 func TestRender(t *testing.T) {
-	u := New()
+	u := New(Params{})
 	h := &host{}
 	items := []fi.Item{
 		{Word: "a", Highlights: []fi.Highlight{{HlGroup: "Search", Col: 1, Width: 1}}},
@@ -89,7 +89,7 @@ func TestRender(t *testing.T) {
 }
 
 func TestIgnoreEmpty(t *testing.T) {
-	u := New()
+	u := New(Params{})
 	h := &host{}
 	v := view(fi.Params{"ignoreEmpty": true})
 	v.Open = true
@@ -103,7 +103,7 @@ func TestIgnoreEmpty(t *testing.T) {
 }
 
 func TestBadParams(t *testing.T) {
-	if err := New().Redraw(context.Background(), &host{}, view(fi.Params{"nope": 1})); err == nil {
+	if err := New(Params{}).Redraw(context.Background(), &host{}, view(fi.Params{"nope": 1})); err == nil {
 		t.Error("unknown params must be an error")
 	}
 }
@@ -186,5 +186,39 @@ func TestVimParamsNumbers(t *testing.T) {
 	}
 	if aa, _ := m["autoAction"].(map[string]any); aa["delay"] != 100 {
 		t.Errorf("autoAction: %#v", m["autoAction"])
+	}
+}
+
+func TestNewParams(t *testing.T) {
+	u := New(Params{
+		WinWidth:            100,
+		OverwriteStatusline: new(false),
+		Highlights:          map[string]string{"selected": "Search"},
+	})
+	p, err := u.params(view(fi.Params{"highlights": map[string]any{"filterText": "Comment"}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The zero fields are the defaults.
+	if fmt.Sprint(p.WinWidth) != "100" || *p.OverwriteStatusline || p.Split != "horizontal" || p.MaxDisplayItems != 1000 ||
+		!reflect.DeepEqual(p.Highlights, map[string]string{"selected": "Search", "filterText": "Comment"}) {
+		t.Errorf("params %+v", p)
+	}
+	// The uiParams of a session do not change those of New.
+	if p, err := u.params(view(nil)); err != nil || len(p.Highlights) != 1 {
+		t.Errorf("params of another session %+v %v", p.Highlights, err)
+	}
+}
+
+func TestFill(t *testing.T) {
+	type Inner struct{ A, B string }
+	type outer struct {
+		Inner
+		C *bool
+		D any
+	}
+	got := Fill(outer{Inner: Inner{A: "a"}, D: 0}, outer{Inner: Inner{"x", "y"}, C: new(true), D: 5})
+	if got.A != "a" || got.B != "y" || got.C == nil || !*got.C || got.D != 0 {
+		t.Errorf("%+v", got)
 	}
 }

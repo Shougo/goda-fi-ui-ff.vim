@@ -15,7 +15,18 @@ Add it in the configuration of goda-fi.vim:
 ```go
 import "github.com/Shougo/goda-fi-ui-ff.vim/ui/ff"
 
-b.AddUI(ff.New())
+b.AddUI(ff.New(ff.Params{}))
+```
+
+The params given to New are those of the binary, over the defaults (a zero
+field is the default); the uiParams of the options go over them:
+
+```go
+b.AddUI(ff.New(ff.Params{
+	Split:               "floating",
+	WinWidth:            100,
+	OverwriteStatusline: new(false),
+}))
 ```
 
 Then:
