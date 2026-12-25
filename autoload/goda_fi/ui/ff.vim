@@ -696,18 +696,24 @@ function! s:preview_valid(winid) abort
   if has('nvim')
     return nvim_win_is_valid(a:winid)
   endif
-  return win_id2win(a:winid) > 0 || !empty(popup_getpos(a:winid))
+  return !s:is_popup(a:winid) || !empty(popup_getpos(a:winid))
+endfunction
+
+" Is winid no window of a tab page: a popup of Vim (or nothing)?
+function! s:is_popup(winid) abort
+  return !has('nvim') && win_id2tabwin(a:winid)[0] == 0
 endfunction
 
 function! s:close_preview(st) abort
   let winid = a:st.preview_winid
   if s:preview_valid(winid)
-    if !has('nvim') && win_id2win(winid) <= 0
+    if s:is_popup(winid)
       call popup_close(winid)
     elseif has('nvim') && nvim_win_get_config(winid).relative !=# ''
       call nvim_win_close(winid, v:true)
-    elseif winnr('$') > 1
-      execute 'silent!' win_id2win(winid) . 'close!'
+    elseif tabpagewinnr(win_id2tabwin(winid)[0], '$') > 1
+      " (Maybe in another tab page.)
+      call win_execute(winid, 'silent! close!')
     endif
   endif
   let a:st.preview_winid = -1
@@ -752,11 +758,16 @@ function! goda_fi#ui#ff#_preview(name, id, pv, p) abort
 
   let height = s:eval(a:p.previewHeight, a:p)
   let floating = get(a:p, 'previewFloating', v:false)
+  if s:preview_valid(st.preview_winid)
+        \ && index([0, tabpagenr()], win_id2tabwin(st.preview_winid)[0]) < 0
+    " That of the session shown in another tab page before.
+    call s:close_preview(st)
+  endif
   if !s:preview_valid(st.preview_winid)
     let st.preview_winid = floating
           \ ? s:open_preview_float(ffwin, bufnr, a:p)
           \ : s:open_preview_split(ffwin, bufnr, a:p)
-  elseif !has('nvim') && win_id2win(st.preview_winid) <= 0
+  elseif s:is_popup(st.preview_winid)
     " A popup of Vim shows its buffer already.
   else
     call win_execute(st.preview_winid, 'silent keepalt buffer ' . bufnr)
@@ -787,7 +798,7 @@ function! goda_fi#ui#ff#_preview(name, id, pv, p) abort
     let lnum = max([1, match(lines, a:pv.pattern) + 1])
   endif
   let lnum = max([1, lnum])
-  if !has('nvim') && win_id2win(winid) <= 0
+  if s:is_popup(winid)
     call popup_setoptions(winid, {'firstline': max([1, lnum - height / 2])})
   else
     call win_execute(winid, 'call cursor(' . lnum . ', 1)')
@@ -916,7 +927,7 @@ function! s:image_area(st) abort
   if !s:preview_valid(winid)
     return []
   endif
-  if !has('nvim') && win_id2win(winid) <= 0
+  if s:is_popup(winid)
     let pos = popup_getpos(winid)
     return empty(pos) || !pos.visible ? []
           \ : [pos.core_line, pos.core_col, pos.core_width, pos.core_height]
@@ -1120,13 +1131,14 @@ function! s:preview_lines(pv, p) abort
   endif
   let expr = get(a:pv, 'expr', v:null)
   if expr isnot v:null && bufexists(expr)
-    let bufnr = type(expr) == v:t_number ? expr : bufnr(expr)
+    " (bufnr() would take the name for a pattern: "a" may be "ab".)
+    let bufnr = type(expr) == v:t_number ? expr : bufadd(expr)
     call bufload(bufnr)
     return [getbufline(bufnr, 1, '$'), bufname(bufnr)]
   endif
   let path = get(a:pv, 'path', '')
   if bufloaded(path)
-    return [getbufline(bufnr(path), 1, '$'), path]
+    return [getbufline(bufadd(path), 1, '$'), path]
   endif
   if isdirectory(path)
     return [readdir(path), '']
